@@ -40,8 +40,45 @@ jobs:
       - name: Generate App Icon
         run: |
           pip install Pillow --quiet
-          echo "aW1wb3J0IG9zCmZyb20gUElMIGltcG9ydCBJbWFnZQoKaWYgb3MucGF0aC5leGlzdHMoJ2xvZ28ucG5nJyk6CiAgICBpbSA9IEltYWdlLm9wZW4oJ2xvZ28ucG5nJykuY29udmVydCgnUkdCQScpCiAgICBkZW5zaXRpZXMgPSBbKDQ4LCAnbWRwaScpLCAoNzIsICdoZHBpJyksICg5NiwgJ3hoZHBpJyksICgxNDQsICd4eGhkcGknKV0sICgxOTIsICd4eHhoZHBpJyldCiAgICBmb3IgZGltLCBkIGluIGRlbnNpdGllczoKICAgICAgICByZXNfZGlyID0gZidhbmRyb2lkL2FwcC9zcmMvbWFpbi9yZXMvbWlwbWFwLXtkfScKICAgICAgICBvcy5tYWtlZGlycyhyZXNfZGlyLCBleGlzdF9vaz1UcnVlKQoKICAgICAgICBmZ19kaW0gPSBpbnQoZGltICogMC42OCkKICAgICAgICBmZ19yZXNpemVkID0gaW0ucmVzaXplKChmZ19kaW0sIGZnX2RpbSksIEltYWdlLlJlc2FtcGxpbmcuTEFOQ1pPUykKICAgICAgICBmZ19jYW52YXMgPSBJbWFnZS5uZXcoJ1JHQkEnLCAoZGltLCBkaW0pLCAoMCwgMCwgMCwgMCkpCiAgICAgICAgZmdfY2FudmFzLnBhc3RlKGZnX3Jlc2l6ZWQsICgoZGltIC0gZmdfZGltKSAvLyAyLCAoZGltIC0gZmdfZGltKSAvLyAyKSwgZmdfcmVzaXplZCkKICAgICAgICBmZ19jYW52YXMuc2F2ZShmJ3tyZXNfZGlyfS9pY19sYXVuY2hlcl9mb3JlZ3JvdW5kLnBuZycpCgogICAgICAgIGxlZ19kaW0gPSBpbnQoZGltICogMC44MikKICAgICAgICBsZWdfcmVzaXplZCA9IGltLnJlc2l6ZSgobGVnX2RpbSwgbGVnX2RpbSksIEltYWdlLlJlc2FtcGxpbmcuTEFOQ1pPUykKICAgICAgICBsZWdfY2FudmFzID0gSW1hZ2UubmV3KCdSR0JBJywgKGRpbSwgZGltKSwgKDI1NSwgMjU1LCAyNTUsIDI1NSkpCiAgICAgICAgbGVnX2NhbnZhcy5wYXN0ZShsZWdfcmVzaXplZCwgKChkaW0gLSBsZWdfZGltKSAvLyAyLCAoZGltIC0gbGVnX2RpbSkgLy8gMikpCiAgICAgICAgbGVnX2NhbnZhcy5zYXZlKGYne3Jlc19kaXJ9L2ljX2xhdW5jaGVyLnBuZycpCiAgICAgICAgbGVnX2NhbnZhcy5zYXZlKGYne3Jlc19kaXJ9L2ljX2xhdW5jaGVyX3JvdW5kLnBuZycpCgogICAgdmFsdWVzX2RpciA9ICdhbmRyb2lkL2FwcC9zcmMvbWFpbi9yZXMvdmFsdWVzJwogICAgb3MubWFrZWRpcnModmFsdWVzX2RpciwgZXhpc3Rfb2s9VHJ1ZSkKICAgIHdpdGggb3BlbihmJ3t2YWx1ZXNfZGlyfS9pY19sYXVuY2hlcl9iYWNrZ3JvdW5kLnhtbCcsICd3JykgYXMgZjoKICAgICAgICBmLndyaXRlKCc8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJ1dGYtOCI/PjxyZXNvdXJjZXM+PGNvbG9yIG5hbWU9ImljX2xhdW5jaGVyX2JhY2tncm91bmQiPiNmZmZmZmY8L2NvbG9yPjwvcmVzb3VyY2VzPicpCiAgICBwcmludCgnSWNvbnMgd2l0aCBXSElURSBiYWNrZ3JvdW5kIGdlbmVyYXRlZCBzdWNjZXNzZnVsbHkhJykK" | base64 -d > generate_icons.py
-          python3 generate_icons.py || true
+          python3 - << 'EOF'
+          import os
+          from PIL import Image
+
+          if not os.path.exists('logo.png'):
+              raise FileNotFoundError('logo.png not found')
+
+          im = Image.open('logo.png').convert('RGBA')
+          densities = [
+              (48, 'mdpi'),
+              (72, 'hdpi'),
+              (96, 'xhdpi'),
+              (144, 'xxhdpi'),
+              (192, 'xxxhdpi'),
+          ]
+          for dim, d in densities:
+              res_dir = f'android/app/src/main/res/mipmap-{d}'
+              os.makedirs(res_dir, exist_ok=True)
+
+              fg_dim = int(dim * 0.68)
+              fg_resized = im.resize((fg_dim, fg_dim), Image.Resampling.LANCZOS)
+              fg_canvas = Image.new('RGBA', (dim, dim), (0, 0, 0, 0))
+              fg_canvas.paste(fg_resized, ((dim - fg_dim) // 2, (dim - fg_dim) // 2), fg_resized)
+              fg_canvas.save(f'{res_dir}/ic_launcher_foreground.png')
+
+              leg_dim = int(dim * 0.82)
+              leg_resized = im.resize((leg_dim, leg_dim), Image.Resampling.LANCZOS)
+              leg_canvas = Image.new('RGBA', (dim, dim), (255, 255, 255, 255))
+              leg_canvas.paste(leg_resized, ((dim - leg_dim) // 2, (dim - leg_dim) // 2), leg_resized)
+              leg_canvas.save(f'{res_dir}/ic_launcher.png')
+              leg_canvas.save(f'{res_dir}/ic_launcher_round.png')
+
+          values_dir = 'android/app/src/main/res/values'
+          os.makedirs(values_dir, exist_ok=True)
+          with open(f'{values_dir}/ic_launcher_background.xml', 'w', encoding='utf-8') as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?><resources><color name="ic_launcher_background">#ffffff</color></resources>')
+
+          print('Icons with WHITE background generated successfully!')
+          EOF
 
       - name: Inject Android Permissions
         run: |
